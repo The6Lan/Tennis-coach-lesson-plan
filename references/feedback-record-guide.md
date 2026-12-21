@@ -8,6 +8,8 @@
 - 反馈记录：AI 原建议 → 教练修改 / 认可 → 原因 → 候选经验 → 实际效果 → 审核与知识库处理；
 - 知识库：经确认、可长期复用的独立知识条目。
 
+> 反馈分两条线：**教学建议 / 教学知识类**按本文件 + `knowledge-base-guide.md` 处理；**写作能力类**（AI 怎么写教案：结构、目标写法、详略、语气、固定环节、以后不要这样写）写进 `教练规则/写作规则.md` 或 `正向案例.md`，规范见 feedback-router（`/Users/xukaiqi/Library/Application Support/Doubao/Default/.doubao/agent_mode/workspace/.user_skills/feedback-router/references/feedback-router.md`）。
+
 ## 0. 文件位置与创建规则
 
 > 以下相对路径均相对于固定项目目录 `/Users/xukaiqi/Documents/Obsidian/网球🎾教学/教学分析与改进/`（除非用户当轮明确指定其他目录，见 `SKILL.md`「产物结构与输出目录」）。
