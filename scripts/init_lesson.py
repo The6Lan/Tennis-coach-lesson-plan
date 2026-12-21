@@ -10,13 +10,26 @@
 用法：
     python3 init_lesson.py --dir "/path/to/项目目录" \
         --date 2026-12-17 --topic "正反手衔接脚步练习" --student "Sam" \
-        [--force]
+        [--overwrite backup|confirm]
 
-已存在的文件默认不覆盖（只补建缺的），避免冲掉已写好的内容。
+规则：
+- --date 必须是 YYYY-MM-DD 格式的真实日期；
+- --student / --topic 不能为空、不能含换行；用于文件名时会自动做安全处理
+  （去掉路径分隔符和其他非法字符，避免生成文件跑到目录外）；
+- 主文档已存在时默认不覆盖：只报告「已存在，未覆盖」；
+- 要覆盖必须显式指定 --overwrite backup（先把原文件备份为带时间戳的 .bak 文件再覆盖）
+  或 --overwrite confirm（明确确认直接覆盖，不备份）；不再提供无条件的 --force；
+- 运行结束后输出主文档、原文件备份（如有）、反馈记录（按需创建）与知识库目录的绝对路径。
 """
 
 import argparse
 import os
+import re
+import shutil
+import tempfile
+import unicodedata
+from datetime import datetime
+from string import Formatter
 
 CATEGORIES = [
     "技术知识研究",
@@ -113,25 +126,147 @@ MAIN_TEMPLATE = """***
 
 """
 
-def write_if_absent(path, content, force=False):
-    if os.path.exists(path) and not force:
-        print(f"跳过（已存在）：{path}")
-        return False
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
-    print(f"已创建：{path}")
-    return True
+TEMPLATE_FIELDS = {"topic", "date", "student", "index_rows"}
+WINDOWS_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
+def parse_date(value):
+    """校验日期：必须是 YYYY-MM-DD 且是真实存在的日期。"""
+    value = value.strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise argparse.ArgumentTypeError(
+            "日期格式必须为 YYYY-MM-DD（例如 2026-12-17）"
+        )
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"日期不合法：{value}（请检查月份和日期）"
+        )
+    return value
+
+
+def clean_text(value, label):
+    """清理参数：去首尾空白、把换行/制表符折成空格、合并连续空格，不能为空。"""
+    value = value.strip()
+    value = re.sub(r"[\r\n\t]+", " ", value)
+    value = re.sub(r" {2,}", " ", value)
+    if not value:
+        raise argparse.ArgumentTypeError(f"{label}不能为空")
+    return value
+
+
+def sanitize_filename_component(value, fallback="未命名", max_length=80):
+    """把参数处理成安全的文件名片段：不含路径分隔符和非法字符，不能是 . / ..。"""
+    value = unicodedata.normalize("NFC", value)
+    value = re.sub(r"[\x00-\x1f\x7f]", "", value)
+    value = re.sub(r'[<>:"/\\|?*]', "_", value)
+    value = re.sub(r"\s+", " ", value).strip().strip(".").strip()
+    if not value:
+        value = fallback
+    if value.split(".")[0].upper() in WINDOWS_RESERVED_NAMES:
+        value = f"{value}_"
+    value = value[:max_length].rstrip(" .")
+    return value or fallback
+
+
+def check_template_consistency():
+    """确保模板占位符与代码传入的参数完全一致，避免漏传或残留 {占位符}。"""
+    fields = {
+        field_name
+        for _, field_name, _, _ in Formatter().parse(MAIN_TEMPLATE)
+        if field_name
+    }
+    if fields != TEMPLATE_FIELDS:
+        raise RuntimeError(
+            "主文档模板占位符与参数不一致："
+            f"模板={sorted(fields)}，参数={sorted(TEMPLATE_FIELDS)}"
+        )
+
+
+def atomic_write(path, content):
+    """先写同目录临时文件再替换，避免写一半损坏目标文件。"""
+    directory = os.path.dirname(path)
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp-", suffix=".md", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp_path, path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+
+
+def make_backup_path(path):
+    """生成不重名的备份路径：<原名>.bak-YYYYMMDD-HHMMSS.md（同目录）。"""
+    base, ext = os.path.splitext(path)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    candidate = f"{base}.bak-{stamp}{ext}"
+    index = 2
+    while os.path.exists(candidate):
+        candidate = f"{base}.bak-{stamp}-{index}{ext}"
+        index += 1
+    return candidate
+
+
+def write_main_file(path, content, overwrite=None):
+    """写主文档；已存在时默认不覆盖。
+
+    返回 (status, backup_path)：
+    - 新文件：("已创建", None)
+    - 已存在且 overwrite=None：("已存在，未覆盖", None)
+    - overwrite="backup"：先备份再覆盖 → ("已备份并覆盖", 备份路径)
+    - overwrite="confirm"：确认直接覆盖 → ("已确认覆盖", None)
+    """
+    if os.path.isdir(path):
+        raise RuntimeError(f"目标路径是文件夹，无法写入主文档：{path}")
+
+    if os.path.exists(path):
+        if overwrite is None:
+            return "已存在，未覆盖", None
+        backup_path = None
+        if overwrite == "backup":
+            backup_path = make_backup_path(path)
+            shutil.copy2(path, backup_path)
+        atomic_write(path, content)
+        status = "已备份并覆盖" if overwrite == "backup" else "已确认覆盖"
+        return status, backup_path
+
+    atomic_write(path, content)
+    return "已创建", None
 
 
 def main():
     ap = argparse.ArgumentParser(description="创建教练版教案目录骨架")
     ap.add_argument("--dir", required=True, help="用户项目目录")
-    ap.add_argument("--date", required=True, help="上课日期 YYYY-MM-DD")
-    ap.add_argument("--topic", required=True, help="课程主题")
-    ap.add_argument("--student", required=True, help="学员称呼")
-    ap.add_argument("--force", action="store_true", help="覆盖已存在的文件")
+    ap.add_argument("--date", required=True, type=parse_date, help="上课日期，格式 YYYY-MM-DD，须为真实日期")
+    ap.add_argument(
+        "--topic",
+        required=True,
+        type=lambda v: clean_text(v, "课程主题"),
+        help="课程主题（不能为空，不能含换行）",
+    )
+    ap.add_argument(
+        "--student",
+        required=True,
+        type=lambda v: clean_text(v, "学员称呼"),
+        help="学员称呼（不能为空，不能含换行；用于文件名时会自动安全处理）",
+    )
+    ap.add_argument(
+        "--overwrite",
+        choices=("backup", "confirm"),
+        default=None,
+        help="主文档已存在时的覆盖方式：backup=先备份原文件再覆盖；confirm=确认直接覆盖；不传则默认不覆盖",
+    )
     args = ap.parse_args()
+
+    check_template_consistency()
 
     root = os.path.abspath(os.path.expanduser(args.dir))
     os.makedirs(root, exist_ok=True)
@@ -141,26 +276,39 @@ def main():
     os.makedirs(plan_dir, exist_ok=True)
 
     index_rows = []
+    category_dirs = []
     for cat in CATEGORIES:
         cat_dir = os.path.join(kb_root, cat)
         os.makedirs(cat_dir, exist_ok=True)
+        category_dirs.append(cat_dir)
         index_rows.append(f"| {cat} | 待补充 | 待补充（条目名；验证状态） |")
 
-    main_file = os.path.join(plan_dir, f"{args.student}-{args.date}-教练版教案.md")
-    write_if_absent(
-        main_file,
-        MAIN_TEMPLATE.format(
-            topic=args.topic,
-            date=args.date,
-            student=args.student,
-            index_rows="\n".join(index_rows),
-        ),
-        force=args.force,
-    )
+    student_in_filename = sanitize_filename_component(args.student)
+    main_file = os.path.join(plan_dir, f"{student_in_filename}-{args.date}-教练版教案.md")
+    feedback_file = os.path.join(plan_dir, f"{student_in_filename}-{args.date}-反馈记录.md")
 
-    print("\n完成。主文档：", main_file)
-    print("知识库目录：", kb_root)
-    print("反馈记录（按需创建，未预建）：", os.path.join(plan_dir, f"{args.student}-{args.date}-反馈记录.md"))
+    content = MAIN_TEMPLATE.format(
+        topic=args.topic,
+        date=args.date,
+        student=args.student,
+        index_rows="\n".join(index_rows),
+    )
+    status, backup_path = write_main_file(main_file, content, overwrite=args.overwrite)
+
+    print("\n执行结果：")
+    print(f"  主文档路径：{main_file}")
+    print(f"  主文档状态：{status}")
+    if backup_path:
+        print(f"  原文件备份：{backup_path}")
+    if status == "已存在，未覆盖":
+        print("  提示：未覆盖已有主文档。需要覆盖请显式使用 --overwrite backup（先备份再覆盖）或 --overwrite confirm（确认直接覆盖）。")
+    if student_in_filename != args.student:
+        print(f"  文件名安全处理：学员称呼“{args.student}”在文件名中使用“{student_in_filename}”")
+    print(f"  反馈记录路径（按需创建，未预建）：{feedback_file}")
+    print(f"  知识库目录：{kb_root}")
+    print("  知识库类别目录：")
+    for cat_dir in category_dirs:
+        print(f"    - {cat_dir}")
 
 
 if __name__ == "__main__":
