@@ -8,9 +8,12 @@
 主文档骨架自带一行反馈记录指针占位，收尾时替换为实际指针或「本课无反馈记录」。
 
 用法：
-    python3 init_lesson.py --dir "/path/to/项目目录" \
+    python3 init_lesson.py \
         --date 2026-12-17 --topic "正反手衔接脚步练习" --student "Sam" \
-        [--overwrite backup|confirm]
+        [--dir "/其他项目目录"] [--overwrite backup|confirm]
+
+默认项目目录：/Users/xukaiqi/Documents/Obsidian/网球🎾教学/教学分析与改进
+（不传 --dir 时就写到这个目录；只有用户当轮明确指定其他目录时才传 --dir）。
 
 规则：
 - --date 必须是 YYYY-MM-DD 格式的真实日期；
@@ -30,6 +33,8 @@ import tempfile
 import unicodedata
 from datetime import datetime
 from string import Formatter
+
+DEFAULT_PROJECT_DIR = "/Users/xukaiqi/Documents/Obsidian/网球🎾教学/教学分析与改进"
 
 CATEGORIES = [
     "技术知识研究",
@@ -244,7 +249,11 @@ def write_main_file(path, content, overwrite=None):
 
 def main():
     ap = argparse.ArgumentParser(description="创建教练版教案目录骨架")
-    ap.add_argument("--dir", required=True, help="用户项目目录")
+    ap.add_argument(
+        "--dir",
+        default=DEFAULT_PROJECT_DIR,
+        help=f"用户项目目录（默认固定为：{DEFAULT_PROJECT_DIR}；只有用户当轮明确指定其他目录时才传）",
+    )
     ap.add_argument("--date", required=True, type=parse_date, help="上课日期，格式 YYYY-MM-DD，须为真实日期")
     ap.add_argument(
         "--topic",
