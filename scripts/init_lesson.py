@@ -7,7 +7,7 @@
 用法：
     python3 init_lesson.py --dir "/path/to/项目目录" \
         --date 2026-12-17 --topic "正反手衔接脚步练习" --student "Sam" \
-        [--coach "懒教练"] [--force]
+        [--force]
 
 已存在的文件默认不覆盖（只补建缺的），避免冲掉已写好的内容。
 """
@@ -80,11 +80,11 @@ MAIN_TEMPLATE = """***
 | 对抗 / 衔接 | 待填 | 待填 | 待填 | 待填 |
 | 放松与总结 | 待填 | 待填 | 待填 | 待填 |
 
-## 五、课后作业（与学员版一致）
+## 五、课后作业（有学员版时与学员版一致）
 
 | 完成 | 练什么 | 达标标准（数量 + 感觉） |
 | ---- | ---- | ---- |
-| □ | 待补充（从学员版读取） | 待补充 |
+| □ | 待补充（有学员版则从学员版读取；无学员版按课堂内容起草并标【AI 分析】） | 待补充 |
 
 **下节课检验**：待补充。
 
@@ -125,7 +125,6 @@ def main():
     ap.add_argument("--date", required=True, help="上课日期 YYYY-MM-DD")
     ap.add_argument("--topic", required=True, help="课程主题")
     ap.add_argument("--student", required=True, help="学员称呼")
-    ap.add_argument("--coach", default="", help="教练署名（可选，仅记录用）")
     ap.add_argument("--force", action="store_true", help="覆盖已存在的文件")
     args = ap.parse_args()
 
