@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""为「教练版教案」创建目录骨架：两个文件夹 + 五类知识库类别文件夹 + 主文档骨架。
+"""为「教练版教案」创建目录骨架：两个文件夹 + 五类知识库类别文件夹 + 主文档骨架 + 知识库索引。
 
-不预建知识库文件：只有本课有内容的类别才建文件（无内容的类别不建文件，索引写「本课无内容」）。
+不预建知识库卡片：一卡一文件（一个知识点一个 md，按知识点命名），只有本课有内容的类别才建卡片文件；
+无内容的类别不建文件，索引写「本课无内容」。教练知识库/00-知识库索引.md 不存在时创建空表骨架，
+已存在则保留（跨课累积，不覆盖）。
 反馈记录（教练版教案/<学员>-<YYYY-MM-DD>-反馈记录.md）也不预建：有教练对 AI 实质建议的
 修改 / 明确认可时按 references/feedback-record-guide.md 创建；无反馈时主文档指针写「本课无反馈记录」。
 主文档骨架自带一行反馈记录指针占位，收尾时替换为实际指针或「本课无反馈记录」。
@@ -125,10 +127,18 @@ MAIN_TEMPLATE = """***
 
 ## 七、教练知识库记录
 
-| 类别 | 文件 | 本课条目 |
-| ---- | ---- | ---- |
+| 类别 | 本课新建 / 更新卡片 | 验证状态 | 动作 |
+| ---- | ---- | ---- | ---- |
 {index_rows}
 
+"""
+
+INDEX_TEMPLATE = """# 教练知识库索引
+
+> 一卡一文件：一个知识点一张卡片，存放在对应类别文件夹下，文件名即知识点。本表按类别汇总全部卡片，跨课复用；新建 / 更新卡片后同步本表（与卡片 frontmatter 的验证状态保持一致）。
+
+| 类别 | 卡片 | 核心问题 | 验证状态 | 出现记录 |
+| ---- | ---- | ---- | ---- | ---- |
 """
 
 TEMPLATE_FIELDS = {"topic", "date", "student", "index_rows"}
@@ -290,7 +300,14 @@ def main():
         cat_dir = os.path.join(kb_root, cat)
         os.makedirs(cat_dir, exist_ok=True)
         category_dirs.append(cat_dir)
-        index_rows.append(f"| {cat} | 待补充 | 待补充（条目名；验证状态） |")
+        index_rows.append(f"| {cat} | 待补充（卡片链接；新建/更新） | 待补充 | 待补充 |")
+
+    index_file = os.path.join(kb_root, "00-知识库索引.md")
+    if os.path.exists(index_file):
+        index_status = "已存在，未覆盖"
+    else:
+        atomic_write(index_file, INDEX_TEMPLATE)
+        index_status = "已创建"
 
     student_in_filename = sanitize_filename_component(args.student)
     main_file = os.path.join(plan_dir, f"{student_in_filename}-{args.date}-教练版教案.md")
@@ -315,6 +332,7 @@ def main():
         print(f"  文件名安全处理：学员称呼“{args.student}”在文件名中使用“{student_in_filename}”")
     print(f"  反馈记录路径（按需创建，未预建）：{feedback_file}")
     print(f"  知识库目录：{kb_root}")
+    print(f"  知识库索引：{index_file}（{index_status}）")
     print("  知识库类别目录：")
     for cat_dir in category_dirs:
         print(f"    - {cat_dir}")
