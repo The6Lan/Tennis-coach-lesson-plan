@@ -1,7 +1,7 @@
 ---
 name: coach-lesson-plan
 description: 把网球教练口述的「一个学员、一节课」整理成教练自用的教学记录与可复用知识库。教练说「教练版教案」「这节课的教练记录」「教学记录」「教学反思整理」「课后复盘」「教练知识库」「把这节课记成教练版」时使用。产出一份 Markdown 教学记录 + 按知识点归档的单知识点卡片（一张卡一个文件、文件名即知识点、跨课合并），并记录教练对 AI 实质建议的修改 / 认可；正文用【教练观察】【教练判断】【AI 分析】【争议/待验证】【最终教学决策】五种标签区分信息来源。只做教练版 Markdown，不做学员版、不做 Word、不做示意图。
-version: 1.1.0
+version: 1.1.1
 agent_created: true
 ---
 
@@ -304,3 +304,9 @@ python3 <skill目录>/scripts/init_lesson.py --date 2026-12-17 --topic "正反�
 - `scripts/init_lesson.py`：创建两个文件夹、五类知识库类别文件夹与主文档骨架（含反馈记录指针占位）。
 - `scripts/check_environment.py`：检查 python-docx 是否可用，返回 ready / partial。
 - `references/setup-guide.md`：python-docx 的安装、环境检查与降级说明。
+
+---
+
+## 维护提醒
+
+每当修改完本 skill（`SKILL.md` 或 `references/`、`scripts/`、`skill-dependencies.json` 任一文件）后：先把版本号按改动大小升一位，再在给用户的回复末尾提醒一句「本地已更新，是否同步到各副本与两个 GitHub 仓库？」，并给出命令 `bash ~/Projects/sync-all-skills.sh`；用户同意后直接执行它，执行完把结果（各副本与两个仓库是否已同步）告诉用户。
