@@ -12,7 +12,7 @@
 用法：
     python3 init_lesson.py \
         --date 2026-12-17 --topic "正反手衔接脚步练习" --student "Sam" \
-        [--dir "/其他项目目录"] [--overwrite backup|confirm]
+        [--dir "/其他项目目录"] [--seq 二] [--overwrite backup|confirm]
 
 默认项目目录：~/Documents/Obsidian/网球🎾教学/教学分析与改进（脚本内用 os.path.expanduser 展开 ~ 为用户主目录）
 （不传 --dir 时就写到这个目录；只有用户当轮明确指定其他目录时才传 --dir）。
@@ -21,6 +21,7 @@
 - --date 必须是 YYYY-MM-DD 格式的真实日期；
 - --student / --topic 不能为空、不能含换行；用于文件名时会自动做安全处理
   （去掉路径分隔符和其他非法字符，避免生成文件跑到目录外）；
+- 同一天同一学员第 2 节起，传 --seq 二（或 三…），文件名在「教练版教案」「反馈记录」后加（二）；第一份不传 --seq；
 - 主文档已存在时默认不覆盖：只报告「已存在，未覆盖」；
 - 要覆盖必须显式指定 --overwrite backup（先把原文件备份为带时间戳的 .bak 文件再覆盖）
   或 --overwrite confirm（明确确认直接覆盖，不备份）；不再提供无条件的 --force；
@@ -302,6 +303,11 @@ def main():
         help="学员称呼（不能为空，不能含换行；用于文件名时会自动安全处理）",
     )
     ap.add_argument(
+        "--seq",
+        default=None,
+        help="当天第 2 节起的序号（中文数字，如 二/三），文件名在「教练版教案」「反馈记录」后加（序号）；第一份不传",
+    )
+    ap.add_argument(
         "--overwrite",
         choices=("backup", "confirm"),
         default=None,
@@ -334,8 +340,9 @@ def main():
         index_status = "已创建"
 
     student_in_filename = sanitize_filename_component(args.student)
-    main_file = os.path.join(plan_dir, f"{student_in_filename}-{args.date}-教练版教案.md")
-    feedback_file = os.path.join(plan_dir, f"{student_in_filename}-{args.date}-反馈记录.md")
+    seq_suffix = f"（{args.seq}）" if args.seq else ""
+    main_file = os.path.join(plan_dir, f"{student_in_filename}-{args.date}-教练版教案{seq_suffix}.md")
+    feedback_file = os.path.join(plan_dir, f"{student_in_filename}-{args.date}-反馈记录{seq_suffix}.md")
 
     content = MAIN_TEMPLATE.format(
         topic=args.topic,
