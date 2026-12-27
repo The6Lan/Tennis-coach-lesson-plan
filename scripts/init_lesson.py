@@ -14,7 +14,7 @@
         --date 2026-12-17 --topic "正反手衔接脚步练习" --student "Sam" \
         [--dir "/其他项目目录"] [--overwrite backup|confirm]
 
-默认项目目录：/Users/xukaiqi/Documents/Obsidian/网球🎾教学/教学分析与改进
+默认项目目录：~/Documents/Obsidian/网球🎾教学/教学分析与改进（脚本内用 os.path.expanduser 展开 ~ 为用户主目录）
 （不传 --dir 时就写到这个目录；只有用户当轮明确指定其他目录时才传 --dir）。
 
 规则：
@@ -36,7 +36,7 @@ import unicodedata
 from datetime import datetime
 from string import Formatter
 
-DEFAULT_PROJECT_DIR = "/Users/xukaiqi/Documents/Obsidian/网球🎾教学/教学分析与改进"
+DEFAULT_PROJECT_DIR = os.path.expanduser("~/Documents/Obsidian/网球🎾教学/教学分析与改进")
 
 CATEGORIES = [
     "技术知识研究",
@@ -137,8 +137,32 @@ INDEX_TEMPLATE = """# 教练知识库索引
 
 > 一卡一文件：一个知识点一张卡片，存放在对应类别文件夹下，文件名即知识点。本表按类别汇总全部卡片，跨课复用；新建 / 更新卡片后同步本表（与卡片 frontmatter 的验证状态保持一致）。
 
-| 类别 | 卡片 | 核心问题 | 验证状态 | 出现记录 |
-| ---- | ---- | ---- | ---- | ---- |
+> 最后更新：待填
+
+## 技术知识研究
+
+| 卡片 | 核心问题 | 验证状态 | 最后更新 |
+| ---- | ---- | ---- | ---- |
+
+## 教学问题与解释
+
+| 卡片 | 核心问题 | 验证状态 | 最后更新 |
+| ---- | ---- | ---- | ---- |
+
+## 教学经验与方法
+
+| 卡片 | 核心问题 | 验证状态 | 最后更新 |
+| ---- | ---- | ---- | ---- |
+
+## 待解决问题与探索
+
+| 卡片 | 核心问题 | 验证状态 | 最后更新 |
+| ---- | ---- | ---- | ---- |
+
+## 教学体系与创新
+
+| 卡片 | 核心问题 | 验证状态 | 最后更新 |
+| ---- | ---- | ---- | ---- |
 """
 
 TEMPLATE_FIELDS = {"topic", "date", "student", "index_rows"}

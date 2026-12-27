@@ -376,7 +376,7 @@ def select_closing(paragraphs, table_index):
     non_heading = [p for p in paragraphs if p["level"] == 0 and p["text"]]
     after = [p for p in paragraphs if table_index is not None and p["index"] > table_index and p["text"]]
 
-    # 1) 明确出现“下节课检验 / 下节课检验”字样的普通段落
+    # 1) 明确出现“下节课检验 / 下次课检验”字样的普通段落
     kw = [p for p in non_heading if CLOSING_KEYWORD_RE.search(p["text"])]
     if len(kw) == 1:
         return kw[0], "high", "段落含“下节课检验 / 下次课检验”字样"
@@ -422,6 +422,10 @@ def main():
         sys.exit(f"找不到文件：{path}")
     if not path.lower().endswith(".docx"):
         sys.exit(f"不是 .docx 文件：{path}")
+
+    size_mb = os.path.getsize(path) / (1024 * 1024)
+    if size_mb > 20:
+        sys.exit(f"文件过大（{size_mb:.1f} MB），超过 20 MB 上限；请先在 Word 中精简或另存后再试。")
 
     try:
         doc = Document(path)

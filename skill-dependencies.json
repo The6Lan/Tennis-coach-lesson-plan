@@ -1,0 +1,60 @@
+{
+  "schema_version": "1",
+  "capabilities": [
+    "读取学员版docx作参考"
+  ],
+  "dependencies": [
+    {
+      "id": "python-docx",
+      "type": "local-tool",
+      "required": false,
+      "auth_type": "none",
+      "capabilities": [
+        "读取学员版docx作参考"
+      ],
+      "checks": [
+        {
+          "id": "docx-importable",
+          "type": "python",
+          "required": false,
+          "target": "docx"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://python-docx.readthedocs.io/",
+        "official_docs_url": "https://python-docx.readthedocs.io/en/latest/",
+        "steps": [
+          "在命令行执行 pip install python-docx"
+        ],
+        "verify": "执行 python3 -c \"import docx\" 无报错即为安装成功",
+        "security": "python-docx 为本地文档处理库，不涉及网络请求与凭据，按官方 PyPI 源安装即可",
+        "verified_at": "2026-12-27",
+        "applies_to_version": "不强制具体版本（脚本仅使用 python-docx 长期稳定的核心 API）"
+      },
+      "degradation": [
+        {
+          "capability": "读取学员版docx作参考",
+          "trigger": "python-docx 未安装或导入失败",
+          "fallback": "跳过学员版 docx 参考，按 A 原始素材与教练口述整理课后作业、常见错误、下节课检验",
+          "user_input": "",
+          "limitations": "缺少学员版文档作为参考素材，相关内容以教练口述 / 原始素材为准，缺处写「待补充」",
+          "evidence_label": "部分验证",
+          "recovery": "执行 pip install python-docx 后重新运行 scripts/check_environment.py",
+          "stop_condition": "无（本功能为可选参考，缺失不影响核心教案生成）"
+        }
+      ]
+    }
+  ],
+  "functional_degradations": [
+    {
+      "capability": "读取学员版docx作参考",
+      "trigger": "python-docx 未安装或导入失败，或学员版 .docx 文件缺失",
+      "fallback": "跳过学员版 docx 参考，按 A 原始素材与教练口述整理，缺处写「待补充」",
+      "user_input": "",
+      "limitations": "缺少学员版文档作为参考素材，相关内容以教练口述 / 原始素材为准",
+      "evidence_label": "部分验证",
+      "recovery": "安装 python-docx 或提供学员版 .docx 路径后重新读取",
+      "stop_condition": "无（本功能为可选参考，不影响核心教案生成）"
+    }
+  ]
+}
